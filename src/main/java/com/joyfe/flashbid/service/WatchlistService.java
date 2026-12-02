@@ -40,7 +40,7 @@ public class WatchlistService {
         return watchlistRepository.findByUserId(userId).stream()
                 .map(item -> watchlistMapper.toResponse(
                         item,
-                        auctionService.toEnrichedResponse(auctionService.getExistingAuction(item.auctionId()))
+                        auctionService.toEnrichedResponse(auctionService.getExistingAuction(item.getAuctionId()))
                 ))
                 .toList();
     }
@@ -49,7 +49,7 @@ public class WatchlistService {
         userService.getExistingUser(userId);
         Auction auction = auctionService.getExistingAuction(auctionId);
 
-        if (auction.status() != AuctionStatus.SCHEDULED && auction.status() != AuctionStatus.ACTIVE) {
+        if (auction.getStatus() != AuctionStatus.SCHEDULED && auction.getStatus() != AuctionStatus.ACTIVE) {
             throw new ResourceConflictException(
                     "Solo se pueden guardar en Watchlist subastas en estado SCHEDULED o ACTIVE"
             );
@@ -60,7 +60,7 @@ public class WatchlistService {
         }
 
         WatchlistItem saved = watchlistRepository.save(
-                new WatchlistItem(watchlistRepository.nextId(), userId, auctionId, LocalDateTime.now())
+                new WatchlistItem(userId, auctionId, LocalDateTime.now())
         );
 
         return watchlistMapper.toResponse(saved, auctionService.toEnrichedResponse(auction));
@@ -73,6 +73,6 @@ public class WatchlistService {
                         "La subasta " + auctionId + " no está en la Watchlist del usuario " + userId
                 ));
 
-        watchlistRepository.deleteById(item.id());
+        watchlistRepository.deleteById(item.getId());
     }
 }

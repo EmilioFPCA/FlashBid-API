@@ -13,6 +13,7 @@ import com.joyfe.flashbid.model.User;
 import com.joyfe.flashbid.repository.AuctionRepository;
 import com.joyfe.flashbid.repository.BidRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -50,7 +51,7 @@ public class BidService {
     public List<BidResponse> findByAuction(Long auctionId) {
         auctionService.getExistingAuction(auctionId);
         return bidRepository.findByAuctionId(auctionId).stream()
-                .sorted(Comparator.comparing(Bid::createdAt).reversed())
+                .sorted(Comparator.comparing(Bid::getCreatedAt).reversed())
                 .map(this::toEnrichedResponse)
                 .toList();
     }
@@ -58,7 +59,7 @@ public class BidService {
     public List<BidResponse> findByBidder(Long bidderId) {
         userService.getExistingUser(bidderId);
         return bidRepository.findByBidderId(bidderId).stream()
-                .sorted(Comparator.comparing(Bid::createdAt).reversed())
+                .sorted(Comparator.comparing(Bid::getCreatedAt).reversed())
                 .map(this::toEnrichedResponse)
                 .toList();
     }
@@ -69,24 +70,24 @@ public class BidService {
         return toEnrichedResponse(bid);
     }
 
-    // TODO: Al usar BD, proteger con @Lock(LockModeType.PESSIMISTIC_WRITE) para concurrencia.
+    @Transactional
     public synchronized BidResponse placeBid(Long auctionId, BidRequest request) {
         Auction auction = auctionService.getExistingAuction(auctionId);
-        if (auction.status() != AuctionStatus.ACTIVE) {
+        if (auction.getStatus() != AuctionStatus.ACTIVE) {
             throw new ResourceConflictException("Solo se puede pujar en subastas en estado ACTIVE");
         }
 
         LocalDateTime now = LocalDateTime.now();
-        if (auction.endsAt() != null && !auction.endsAt().isAfter(now)) {
+        if (auction.getEndsAt() != null && !auction.getEndsAt().isAfter(now)) {
             throw new ResourceConflictException("La subasta ya ha finalizado su tiempo");
         }
 
         // TODO: Obtener bidderId del token JWT en lugar del body.
         User bidder = userService.getExistingUser(request.bidderId());
-        if (!bidder.active()) {
+        if (!bidder.isActive()) {
             throw new InvalidOperationException("Tu cuenta está desactivada y no puedes pujar");
         }
-        if (auction.sellerId().equals(bidder.id())) {
+        if (auction.getSellerId().equals(bidder.getId())) {
             throw new InvalidOperationException("El vendedor no puede pujar en su propia subasta");
         }
 
@@ -100,7 +101,7 @@ public class BidService {
         }
 
         // Regla anti-sniping: si quedan <= 30 segundos, extender +10 segundos
-        LocalDateTime updatedEndsAt = auction.endsAt();
+        LocalDateTime updatedEndsAt = auction.getEndsAt();
         if (updatedEndsAt != null) {
             long secondsLeft = Duration.between(now, updatedEndsAt).getSeconds();
             if (secondsLeft <= ANTI_SNIPING_THRESHOLD_SECONDS) {
@@ -108,40 +109,20 @@ public class BidService {
             }
         }
 
-        Bid savedBid = bidRepository.save(new Bid(
-                bidRepository.nextId(),
-                request.amount(),
-                auctionId,
-                bidder.id(),
-                now
-        ));
+        Bid savedBid = bidRepository.save(new Bid(request.amount(), auctionId, bidder.getId(), now));
 
-        Auction updatedAuction = new Auction(
-                auction.id(),
-                auction.title(),
-                auction.subtitle(),
-                auction.description(),
-                auction.imageUrl(),
-                auction.startingPrice(),
-                request.amount(),
-                auction.durationSeconds(),
-                auction.status(),
-                auction.startsAt(),
-                updatedEndsAt,
-                auction.sellerId(),
-                auction.categoryId(),
-                bidder.id(),
-                auction.createdAt()
-        );
-        auctionRepository.save(updatedAuction);
+        auction.setCurrentPrice(request.amount());
+        auction.setWinnerId(bidder.getId());
+        auction.setEndsAt(updatedEndsAt);
+        auctionRepository.save(auction);
 
         // TODO: Emitir evento WebSocket STOMP a /topic/auctions/{auctionId} y /topic/auctions.
         return toEnrichedResponse(savedBid);
     }
 
     private BidResponse toEnrichedResponse(Bid bid) {
-        Auction auction = auctionService.getExistingAuction(bid.auctionId());
-        User bidder = userService.getExistingUser(bid.bidderId());
-        return bidMapper.toResponse(bid, auction.title(), bidder.username());
+        Auction auction = auctionService.getExistingAuction(bid.getAuctionId());
+        User bidder = userService.getExistingUser(bid.getBidderId());
+        return bidMapper.toResponse(bid, auction.getTitle(), bidder.getUsername());
     }
 }

@@ -1,12 +1,11 @@
 package com.joyfe.flashbid.repository;
 
 import com.joyfe.flashbid.model.Category;
+import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;
 
-public interface CategoryRepository extends Repository<Category, Long> {
-
-    Long nextId();
+public interface CategoryRepository extends JpaRepository<Category, Long> {
 
     Optional<Category> findByNameIgnoreCase(String name);
 }

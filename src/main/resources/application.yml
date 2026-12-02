@@ -3,6 +3,14 @@ spring:
     name: flashbid-api
   profiles:
     active: dev
+  datasource:
+    url: jdbc:sqlite:flashbid.db
+    driver-class-name: org.sqlite.JDBC
+  jpa:
+    open-in-view: false
+    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    hibernate:
+      ddl-auto: update
   web:
     error:
       include-stacktrace: never

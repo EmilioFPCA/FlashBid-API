@@ -15,13 +15,12 @@ public class AuctionMapper {
     private static final String DEFAULT_IMAGE_URL =
             "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80";
 
-    public Auction toNewDraft(Long id, AuctionRequest request) {
+    public Auction toNewDraft(AuctionRequest request) {
         String imageUrl = (request.imageUrl() == null || request.imageUrl().isBlank())
                 ? DEFAULT_IMAGE_URL
                 : request.imageUrl();
 
         return new Auction(
-                id,
                 request.title(),
                 request.subtitle(),
                 request.description(),
@@ -48,26 +47,26 @@ public class AuctionMapper {
             int bidCount
     ) {
         return new AuctionResponse(
-                auction.id(),
-                auction.title(),
-                auction.subtitle(),
-                auction.description(),
-                auction.imageUrl(),
-                auction.startingPrice(),
-                auction.currentPrice(),
+                auction.getId(),
+                auction.getTitle(),
+                auction.getSubtitle(),
+                auction.getDescription(),
+                auction.getImageUrl(),
+                auction.getStartingPrice(),
+                auction.getCurrentPrice(),
                 minNextBid,
-                auction.durationSeconds(),
-                auction.status(),
-                auction.startsAt(),
-                auction.endsAt(),
-                auction.sellerId(),
+                auction.getDurationSeconds(),
+                auction.getStatus(),
+                auction.getStartsAt(),
+                auction.getEndsAt(),
+                auction.getSellerId(),
                 sellerUsername,
-                auction.categoryId(),
+                auction.getCategoryId(),
                 categoryName,
-                auction.winnerId(),
+                auction.getWinnerId(),
                 winnerUsername,
                 bidCount,
-                auction.createdAt()
+                auction.getCreatedAt()
         );
     }
 }

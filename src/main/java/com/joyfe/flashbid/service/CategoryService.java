@@ -49,23 +49,24 @@ public class CategoryService {
             throw new DuplicateResourceException("Ya existe una categoría con el nombre: " + request.name());
         }
 
-        Category saved = categoryRepository.save(categoryMapper.toModel(categoryRepository.nextId(), request));
+        Category saved = categoryRepository.save(categoryMapper.toModel(request));
         return categoryMapper.toResponse(saved);
     }
 
     public CategoryResponse update(Long id, CategoryRequest request) {
         // TODO: Restringir a rol ADMIN cuando tengamos JWT.
-        getExistingCategory(id);
+        Category existing = getExistingCategory(id);
         validateName(request);
 
         categoryRepository.findByNameIgnoreCase(request.name())
-                .filter(other -> !other.id().equals(id))
+                .filter(other -> !other.getId().equals(id))
                 .ifPresent(other -> {
                     throw new DuplicateResourceException("Ya existe una categoría con el nombre: " + request.name());
                 });
 
-        Category updated = categoryMapper.toModel(id, request);
-        return categoryMapper.toResponse(categoryRepository.save(updated));
+        existing.setName(request.name());
+        existing.setDescription(request.description());
+        return categoryMapper.toResponse(categoryRepository.save(existing));
     }
 
     public void delete(Long id) {

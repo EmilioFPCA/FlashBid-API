@@ -9,13 +9,13 @@ public class BidMapper {
 
     public BidResponse toResponse(Bid bid, String auctionTitle, String bidderUsername) {
         return new BidResponse(
-                bid.id(),
-                bid.amount(),
-                bid.auctionId(),
+                bid.getId(),
+                bid.getAmount(),
+                bid.getAuctionId(),
                 auctionTitle,
-                bid.bidderId(),
+                bid.getBidderId(),
                 bidderUsername,
-                bid.createdAt()
+                bid.getCreatedAt()
         );
     }
 }

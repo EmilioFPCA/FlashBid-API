@@ -10,10 +10,10 @@ public class WatchlistMapper {
 
     public WatchlistResponse toResponse(WatchlistItem item, AuctionResponse auctionResponse) {
         return new WatchlistResponse(
-                item.id(),
-                item.userId(),
+                item.getId(),
+                item.getUserId(),
                 auctionResponse,
-                item.createdAt()
+                item.getCreatedAt()
         );
     }
 }

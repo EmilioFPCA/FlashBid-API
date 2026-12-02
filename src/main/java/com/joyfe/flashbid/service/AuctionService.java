@@ -50,15 +50,14 @@ public class AuctionService {
         this.auctionMapper = auctionMapper;
     }
 
-    // TODO: Añadir paginación con Pageable cuando integremos Spring Data.
+    // TODO: Añadir paginación con Pageable.
     public List<AuctionResponse> findAll(AuctionStatus status, Long categoryId, String search) {
         return auctionRepository.findAll().stream()
-                // DRAFT es privado del vendedor: nunca sale en el catálogo público si no se filtra explícitamente
-                .filter(a -> status != null ? a.status() == status : a.status() != AuctionStatus.DRAFT)
-                .filter(a -> categoryId == null || a.categoryId().equals(categoryId))
+                .filter(a -> status != null ? a.getStatus() == status : a.getStatus() != AuctionStatus.DRAFT)
+                .filter(a -> categoryId == null || a.getCategoryId().equals(categoryId))
                 .filter(a -> search == null || search.isBlank()
-                        || a.title().toLowerCase().contains(search.toLowerCase()))
-                .sorted(Comparator.comparing(Auction::endsAt, Comparator.nullsLast(Comparator.naturalOrder())))
+                        || a.getTitle().toLowerCase().contains(search.toLowerCase()))
+                .sorted(Comparator.comparing(Auction::getEndsAt, Comparator.nullsLast(Comparator.naturalOrder())))
                 .map(this::toEnrichedResponse)
                 .toList();
     }
@@ -70,7 +69,7 @@ public class AuctionService {
     public List<AuctionResponse> findBySeller(Long sellerId, AuctionStatus status) {
         userService.getExistingUser(sellerId);
         return auctionRepository.findBySellerId(sellerId).stream()
-                .filter(a -> status == null || a.status() == status)
+                .filter(a -> status == null || a.getStatus() == status)
                 .map(this::toEnrichedResponse)
                 .toList();
     }
@@ -78,90 +77,67 @@ public class AuctionService {
     public AuctionResponse create(AuctionRequest request) {
         // TODO: Obtener sellerId del token JWT en lugar del body.
         User seller = userService.getExistingUser(request.sellerId());
-        if (!seller.active()) {
+        if (!seller.isActive()) {
             throw new InvalidOperationException("Tu cuenta está desactivada y no puedes crear subastas");
         }
         categoryService.getExistingCategory(request.categoryId());
         validateAuctionFields(request);
 
-        Auction saved = auctionRepository.save(auctionMapper.toNewDraft(auctionRepository.nextId(), request));
+        Auction saved = auctionRepository.save(auctionMapper.toNewDraft(request));
         return toEnrichedResponse(saved);
     }
 
     public AuctionResponse update(Long id, AuctionRequest request) {
         Auction existing = getExistingAuction(id);
         // TODO: Verificar que el usuario autenticado (JWT) es el propietario (sellerId).
-        if (existing.status() != AuctionStatus.DRAFT) {
+        if (existing.getStatus() != AuctionStatus.DRAFT) {
             throw new ResourceConflictException("Solo se pueden editar subastas en estado DRAFT");
         }
 
         categoryService.getExistingCategory(request.categoryId());
         validateAuctionFields(request);
 
-        String imageUrl = (request.imageUrl() == null || request.imageUrl().isBlank())
-                ? existing.imageUrl()
-                : request.imageUrl();
+        existing.setTitle(request.title());
+        existing.setSubtitle(request.subtitle());
+        existing.setDescription(request.description());
+        if (request.imageUrl() != null && !request.imageUrl().isBlank()) {
+            existing.setImageUrl(request.imageUrl());
+        }
+        existing.setStartingPrice(request.startingPrice());
+        existing.setCurrentPrice(request.startingPrice());
+        existing.setDurationSeconds(request.durationSeconds());
+        existing.setStartsAt(request.startsAt());
+        existing.setCategoryId(request.categoryId());
 
-        Auction updated = new Auction(
-                existing.id(),
-                request.title(),
-                request.subtitle(),
-                request.description(),
-                imageUrl,
-                request.startingPrice(),
-                request.startingPrice(),
-                request.durationSeconds(),
-                AuctionStatus.DRAFT,
-                request.startsAt(),
-                null,
-                existing.sellerId(),
-                request.categoryId(),
-                null,
-                existing.createdAt()
-        );
-        return toEnrichedResponse(auctionRepository.save(updated));
+        return toEnrichedResponse(auctionRepository.save(existing));
     }
 
     public AuctionResponse publish(Long id) {
         Auction existing = getExistingAuction(id);
         // TODO: Verificar que el usuario autenticado (JWT) es el propietario (sellerId).
-        if (existing.status() != AuctionStatus.DRAFT) {
+        if (existing.getStatus() != AuctionStatus.DRAFT) {
             throw new ResourceConflictException("Solo se pueden publicar subastas que estén en estado DRAFT");
         }
 
         LocalDateTime now = LocalDateTime.now();
-        boolean isScheduled = existing.startsAt() != null && existing.startsAt().isAfter(now);
+        boolean isScheduled = existing.getStartsAt() != null && existing.getStartsAt().isAfter(now);
 
-        LocalDateTime startsAt = isScheduled ? existing.startsAt() : now;
-        LocalDateTime endsAt = startsAt.plusSeconds(existing.durationSeconds());
+        LocalDateTime startsAt = isScheduled ? existing.getStartsAt() : now;
+        LocalDateTime endsAt = startsAt.plusSeconds(existing.getDurationSeconds());
         AuctionStatus newStatus = isScheduled ? AuctionStatus.SCHEDULED : AuctionStatus.ACTIVE;
 
-        Auction published = new Auction(
-                existing.id(),
-                existing.title(),
-                existing.subtitle(),
-                existing.description(),
-                existing.imageUrl(),
-                existing.startingPrice(),
-                existing.currentPrice(),
-                existing.durationSeconds(),
-                newStatus,
-                startsAt,
-                endsAt,
-                existing.sellerId(),
-                existing.categoryId(),
-                existing.winnerId(),
-                existing.createdAt()
-        );
+        existing.setStartsAt(startsAt);
+        existing.setEndsAt(endsAt);
+        existing.setStatus(newStatus);
 
         // TODO: Emitir evento STOMP por /topic/auctions al publicar.
-        return toEnrichedResponse(auctionRepository.save(published));
+        return toEnrichedResponse(auctionRepository.save(existing));
     }
 
     public void delete(Long id) {
         Auction existing = getExistingAuction(id);
         // TODO: Verificar que el usuario autenticado (JWT) es el propietario (sellerId).
-        if (existing.status() != AuctionStatus.DRAFT) {
+        if (existing.getStatus() != AuctionStatus.DRAFT) {
             throw new ResourceConflictException("Solo se pueden eliminar subastas en estado DRAFT");
         }
 
@@ -175,34 +151,29 @@ public class AuctionService {
     }
 
     public AuctionResponse toEnrichedResponse(Auction auction) {
-        User seller = userService.getExistingUser(auction.sellerId());
-        Category category = categoryService.getExistingCategory(auction.categoryId());
-        String winnerUsername = auction.winnerId() != null
-                ? userService.getExistingUser(auction.winnerId()).username()
+        User seller = userService.getExistingUser(auction.getSellerId());
+        Category category = categoryService.getExistingCategory(auction.getCategoryId());
+        String winnerUsername = auction.getWinnerId() != null
+                ? userService.getExistingUser(auction.getWinnerId()).getUsername()
                 : null;
-        int bidCount = bidRepository.findByAuctionId(auction.id()).size();
+        int bidCount = bidRepository.findByAuctionId(auction.getId()).size();
         BigDecimal minNextBid = calculateMinNextBid(auction, bidCount);
 
         return auctionMapper.toResponse(
                 auction,
                 minNextBid,
-                seller.username(),
-                category.name(),
+                seller.getUsername(),
+                category.getName(),
                 winnerUsername,
                 bidCount
         );
     }
 
-    /**
-     * Calcula la puja mínima permitida:
-     * - Si no hay pujas, es el precio de salida.
-     * - Si ya hay pujas, es currentPrice + incremento mínimo (1% redondeado por escala, suelo 0.10 €).
-     */
     public BigDecimal calculateMinNextBid(Auction auction, int bidCount) {
         if (bidCount == 0) {
-            return auction.startingPrice();
+            return auction.getStartingPrice();
         }
-        return auction.currentPrice().add(calculateMinIncrement(auction.startingPrice()));
+        return auction.getCurrentPrice().add(calculateMinIncrement(auction.getStartingPrice()));
     }
 
     public BigDecimal calculateMinIncrement(BigDecimal startingPrice) {
@@ -216,7 +187,6 @@ public class AuctionService {
         if (value < 10.0) {
             return onePercent.setScale(0, RoundingMode.HALF_UP);
         }
-        // >= 10 €: redondeo a la decena de euro más cercana
         BigDecimal tens = onePercent.divide(BigDecimal.TEN, 0, RoundingMode.HALF_UP)
                 .multiply(BigDecimal.TEN);
         return tens.setScale(2, RoundingMode.UNNECESSARY);

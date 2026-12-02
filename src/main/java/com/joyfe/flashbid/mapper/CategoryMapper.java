@@ -8,11 +8,11 @@ import org.springframework.stereotype.Component;
 @Component
 public class CategoryMapper {
 
-    public Category toModel(Long id, CategoryRequest request) {
-        return new Category(id, request.name(), request.description());
+    public Category toModel(CategoryRequest request) {
+        return new Category(request.name(), request.description());
     }
 
     public CategoryResponse toResponse(Category category) {
-        return new CategoryResponse(category.id(), category.name(), category.description());
+        return new CategoryResponse(category.getId(), category.getName(), category.getDescription());
     }
 }

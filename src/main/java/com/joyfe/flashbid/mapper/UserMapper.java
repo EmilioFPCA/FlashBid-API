@@ -11,10 +11,9 @@ import java.time.LocalDateTime;
 @Component
 public class UserMapper {
 
-    public User toNewModel(Long id, UserRequest request) {
+    public User toNewModel(UserRequest request) {
         // TODO: Hashear password con BCrypt cuando integremos Spring Security.
         return new User(
-                id,
                 request.username(),
                 request.email(),
                 request.password(),
@@ -28,14 +27,14 @@ public class UserMapper {
 
     public UserResponse toResponse(User user) {
         return new UserResponse(
-                user.id(),
-                user.username(),
-                user.email(),
-                user.role(),
-                user.bio(),
-                user.avatarUrl(),
-                user.active(),
-                user.createdAt()
+                user.getId(),
+                user.getUsername(),
+                user.getEmail(),
+                user.getRole(),
+                user.getBio(),
+                user.getAvatarUrl(),
+                user.isActive(),
+                user.getCreatedAt()
         );
     }
 }

@@ -56,7 +56,7 @@ public class UserService {
             throw new DuplicateResourceException("Ya existe un usuario con el username: " + request.username());
         }
 
-        User saved = userRepository.save(userMapper.toNewModel(userRepository.nextId(), request));
+        User saved = userRepository.save(userMapper.toNewModel(request));
         return userMapper.toResponse(saved);
     }
 
@@ -65,50 +65,33 @@ public class UserService {
         validateRequiredFields(request);
 
         userRepository.findByEmail(request.email())
-                .filter(other -> !other.id().equals(id))
+                .filter(other -> !other.getId().equals(id))
                 .ifPresent(other -> {
                     throw new DuplicateResourceException("Ya existe un usuario con el email: " + request.email());
                 });
 
         userRepository.findByUsername(request.username())
-                .filter(other -> !other.id().equals(id))
+                .filter(other -> !other.getId().equals(id))
                 .ifPresent(other -> {
                     throw new DuplicateResourceException("Ya existe un usuario con el username: " + request.username());
                 });
 
-        String passwordHash = (request.password() == null || request.password().isBlank())
-                ? existing.passwordHash()
-                : request.password(); // TODO: Hashear password con BCrypt.
+        existing.setUsername(request.username());
+        existing.setEmail(request.email());
+        if (request.password() != null && !request.password().isBlank()) {
+            existing.setPasswordHash(request.password()); // TODO: Hashear password con BCrypt.
+        }
+        existing.setBio(request.bio());
+        existing.setAvatarUrl(request.avatarUrl());
 
-        User updated = new User(
-                existing.id(),
-                request.username(),
-                request.email(),
-                passwordHash,
-                existing.role(),
-                request.bio(),
-                request.avatarUrl(),
-                existing.active(),
-                existing.createdAt()
-        );
-        return userMapper.toResponse(userRepository.save(updated));
+        return userMapper.toResponse(userRepository.save(existing));
     }
 
     public UserResponse updateStatus(Long id, boolean active) {
         // TODO: Restringir esta operación a rol ADMIN cuando tengamos JWT.
         User existing = getExistingUser(id);
-        User updated = new User(
-                existing.id(),
-                existing.username(),
-                existing.email(),
-                existing.passwordHash(),
-                existing.role(),
-                existing.bio(),
-                existing.avatarUrl(),
-                active,
-                existing.createdAt()
-        );
-        return userMapper.toResponse(userRepository.save(updated));
+        existing.setActive(active);
+        return userMapper.toResponse(userRepository.save(existing));
     }
 
     public void delete(Long id) {
