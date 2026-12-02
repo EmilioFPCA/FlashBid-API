@@ -1,0 +1,8 @@
+server:
+  port: 8080
+
+logging:
+  level:
+    com.joyfe.flashbid: debug
+  file:
+    name: logs/flashbid-api.log
