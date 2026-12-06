@@ -1,5 +1,6 @@
 package com.joyfe.flashbid.service;
 
+import com.joyfe.flashbid.dto.AuctionUpdateEvent;
 import com.joyfe.flashbid.dto.BidRequest;
 import com.joyfe.flashbid.dto.BidResponse;
 import com.joyfe.flashbid.exception.InvalidOperationException;
@@ -32,19 +33,22 @@ public class BidService {
     private final AuctionService auctionService;
     private final UserService userService;
     private final BidMapper bidMapper;
+    private final AuctionEventPublisher eventPublisher;
 
     public BidService(
             BidRepository bidRepository,
             AuctionRepository auctionRepository,
             AuctionService auctionService,
             UserService userService,
-            BidMapper bidMapper
+            BidMapper bidMapper,
+            AuctionEventPublisher eventPublisher
     ) {
         this.bidRepository = bidRepository;
         this.auctionRepository = auctionRepository;
         this.auctionService = auctionService;
         this.userService = userService;
         this.bidMapper = bidMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     // TODO: Añadir paginación con Pageable.
@@ -102,10 +106,12 @@ public class BidService {
 
         // Regla anti-sniping: si quedan <= 30 segundos, extender +10 segundos
         LocalDateTime updatedEndsAt = auction.getEndsAt();
+        boolean extendedAntiSniping = false;
         if (updatedEndsAt != null) {
             long secondsLeft = Duration.between(now, updatedEndsAt).getSeconds();
             if (secondsLeft <= ANTI_SNIPING_THRESHOLD_SECONDS) {
                 updatedEndsAt = updatedEndsAt.plusSeconds(ANTI_SNIPING_EXTENSION_SECONDS);
+                extendedAntiSniping = true;
             }
         }
 
@@ -116,8 +122,24 @@ public class BidService {
         auction.setEndsAt(updatedEndsAt);
         auctionRepository.save(auction);
 
-        // TODO: Emitir evento WebSocket STOMP a /topic/auctions/{auctionId} y /topic/auctions.
-        return toEnrichedResponse(savedBid);
+        int newBidCount = currentBidCount + 1;
+        BigDecimal nextMinBid = auctionService.calculateMinNextBid(auction, newBidCount);
+        BidResponse response = toEnrichedResponse(savedBid);
+
+        eventPublisher.publish(new AuctionUpdateEvent(
+                "NEW_BID",
+                auctionId,
+                auction.getCurrentPrice(),
+                nextMinBid,
+                newBidCount,
+                bidder.getUsername(),
+                auction.getEndsAt(),
+                auction.getStatus(),
+                extendedAntiSniping,
+                response
+        ));
+
+        return response;
     }
 
     private BidResponse toEnrichedResponse(Bid bid) {

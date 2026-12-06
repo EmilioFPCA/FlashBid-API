@@ -2,6 +2,7 @@ package com.joyfe.flashbid.service;
 
 import com.joyfe.flashbid.dto.AuctionRequest;
 import com.joyfe.flashbid.dto.AuctionResponse;
+import com.joyfe.flashbid.dto.AuctionUpdateEvent;
 import com.joyfe.flashbid.exception.InvalidOperationException;
 import com.joyfe.flashbid.exception.ResourceConflictException;
 import com.joyfe.flashbid.exception.ResourceNotFoundException;
@@ -33,6 +34,7 @@ public class AuctionService {
     private final UserService userService;
     private final CategoryService categoryService;
     private final AuctionMapper auctionMapper;
+    private final AuctionEventPublisher eventPublisher;
 
     public AuctionService(
             AuctionRepository auctionRepository,
@@ -40,7 +42,8 @@ public class AuctionService {
             WatchlistRepository watchlistRepository,
             UserService userService,
             CategoryService categoryService,
-            AuctionMapper auctionMapper
+            AuctionMapper auctionMapper,
+            AuctionEventPublisher eventPublisher
     ) {
         this.auctionRepository = auctionRepository;
         this.bidRepository = bidRepository;
@@ -48,6 +51,7 @@ public class AuctionService {
         this.userService = userService;
         this.categoryService = categoryService;
         this.auctionMapper = auctionMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     // TODO: Añadir paginación con Pageable.
@@ -132,8 +136,20 @@ public class AuctionService {
         existing.setEndsAt(endsAt);
         existing.setStatus(newStatus);
 
-        // TODO: Emitir evento STOMP por /topic/auctions al publicar.
-        return toEnrichedResponse(auctionRepository.save(existing));
+        AuctionResponse saved = toEnrichedResponse(auctionRepository.save(existing));
+        eventPublisher.publish(new AuctionUpdateEvent(
+                "AUCTION_PUBLISHED",
+                saved.id(),
+                saved.currentPrice(),
+                saved.minNextBid(),
+                saved.bidCount(),
+                saved.winnerUsername(),
+                saved.endsAt(),
+                saved.status(),
+                false,
+                null
+        ));
+        return saved;
     }
 
     public void delete(Long id) {
