@@ -2,6 +2,7 @@ package com.joyfe.flashbid.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 // TODO: Cuando tengamos JWT, sellerId se obtendrá del token en lugar de venir en el body.
 public record AuctionRequest(
@@ -13,6 +14,7 @@ public record AuctionRequest(
         int durationSeconds,
         LocalDateTime startsAt,
         Long sellerId,
-        Long categoryId
+        Long categoryId,
+        List<Long> secondaryCategoryIds
 ) {
 }

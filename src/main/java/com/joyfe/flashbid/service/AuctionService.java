@@ -54,7 +54,9 @@ public class AuctionService {
     public List<AuctionResponse> findAll(AuctionStatus status, Long categoryId, String search) {
         return auctionRepository.findAll().stream()
                 .filter(a -> status != null ? a.getStatus() == status : a.getStatus() != AuctionStatus.DRAFT)
-                .filter(a -> categoryId == null || a.getCategoryId().equals(categoryId))
+                .filter(a -> categoryId == null
+                        || a.getCategoryId().equals(categoryId)
+                        || a.getSecondaryCategoryIds().contains(categoryId))
                 .filter(a -> search == null || search.isBlank()
                         || a.getTitle().toLowerCase().contains(search.toLowerCase()))
                 .sorted(Comparator.comparing(Auction::getEndsAt, Comparator.nullsLast(Comparator.naturalOrder())))
@@ -159,11 +161,17 @@ public class AuctionService {
         int bidCount = bidRepository.findByAuctionId(auction.getId()).size();
         BigDecimal minNextBid = calculateMinNextBid(auction, bidCount);
 
+        List<String> secondaryCategoryNames = auction.getSecondaryCategoryIds().stream()
+                .map(id -> categoryService.getExistingCategory(id).getName())
+                .sorted()
+                .toList();
+
         return auctionMapper.toResponse(
                 auction,
                 minNextBid,
                 seller.getUsername(),
                 category.getName(),
+                secondaryCategoryNames,
                 winnerUsername,
                 bidCount
         );

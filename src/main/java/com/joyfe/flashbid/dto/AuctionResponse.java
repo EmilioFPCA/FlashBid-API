@@ -4,6 +4,7 @@ import com.joyfe.flashbid.model.AuctionStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public record AuctionResponse(
         Long id,
@@ -22,6 +23,7 @@ public record AuctionResponse(
         String sellerUsername,
         Long categoryId,
         String categoryName,
+        List<String> secondaryCategoryNames,
         Long winnerId,
         String winnerUsername,
         int bidCount,

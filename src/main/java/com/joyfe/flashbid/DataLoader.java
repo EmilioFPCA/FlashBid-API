@@ -17,6 +17,7 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Component
 public class DataLoader implements CommandLineRunner {
@@ -43,6 +44,8 @@ public class DataLoader implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
+        ensureExtraCategories();
+
         if (userRepository.count() > 0) {
             return;
         }
@@ -70,15 +73,10 @@ public class DataLoader implements CommandLineRunner {
                 "nuevo_user", "nuevo@flashbid.es", "1234",
                 UserRole.USER, "Recién llegado", null, true, now.minusDays(1)));
 
-        // 2. Categorías
-        Category sneakers = categoryRepository.save(new Category(
-                "Sneakers", "Zapatillas de edición limitada"));
-        Category tech = categoryRepository.save(new Category(
-                "Tecnología", "Periféricos, audio y gadgets"));
-        Category photo = categoryRepository.save(new Category(
-                "Fotografía", "Cámaras y objetivos"));
-        categoryRepository.save(new Category(
-                "Coleccionismo", "Vinilos, cartas y piezas únicas"));
+        // 2. Categorías (ya aseguradas en ensureExtraCategories)
+        Category sneakers = categoryRepository.findByNameIgnoreCase("Sneakers").orElseThrow();
+        Category tech = categoryRepository.findByNameIgnoreCase("Tecnología").orElseThrow();
+        Category photo = categoryRepository.findByNameIgnoreCase("Fotografía").orElseThrow();
 
         // 3. Subastas
         Auction jordan = auctionRepository.save(new Auction(
@@ -130,5 +128,30 @@ public class DataLoader implements CommandLineRunner {
                 andres.getId(), canon.getId(), now.minusMinutes(10)));
         watchlistRepository.save(new WatchlistItem(
                 admin.getId(), jordan.getId(), now.minusMinutes(5)));
+    }
+
+    private void ensureExtraCategories() {
+        List<Category> defaults = List.of(
+                new Category("Sneakers", "Zapatillas de edición limitada"),
+                new Category("Tecnología", "Periféricos, audio y gadgets"),
+                new Category("Fotografía", "Cámaras y objetivos"),
+                new Category("Coleccionismo", "Vinilos, cartas y piezas únicas"),
+                new Category("Gaming", "Ratones, monitores y periféricos gaming"),
+                new Category("Audio & Hi-Fi", "Auriculares, altavoces y DACs"),
+                new Category("Relojes", "Relojes mecánicos, vintage y smartwatches"),
+                new Category("Moda Streetwear", "Sudaderas, gorras y ediciones limitadas"),
+                new Category("Consolas Retro", "Consolas clásicas y cartuchos"),
+                new Category("Arte & Láminas", "Láminas numeradas y arte urbano"),
+                new Category("Cómics & Manga", "Primeras ediciones y tomos especiales"),
+                new Category("Instrumentos", "Pedales, sintetizadores y guitarras"),
+                new Category("Deporte", "Material deportivo y ciclismo"),
+                new Category("Hogar & Diseño", "Lámparas, café de especialidad y decoración")
+        );
+
+        for (Category cat : defaults) {
+            if (categoryRepository.findByNameIgnoreCase(cat.getName()).isEmpty()) {
+                categoryRepository.save(cat);
+            }
+        }
     }
 }

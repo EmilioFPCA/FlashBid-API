@@ -8,6 +8,11 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Component
 public class AuctionMapper {
@@ -20,7 +25,7 @@ public class AuctionMapper {
                 ? DEFAULT_IMAGE_URL
                 : request.imageUrl();
 
-        return new Auction(
+        Auction auction = new Auction(
                 request.title(),
                 request.subtitle(),
                 request.description(),
@@ -36,6 +41,14 @@ public class AuctionMapper {
                 null,
                 LocalDateTime.now()
         );
+        if (request.secondaryCategoryIds() != null) {
+            Set<Long> secondary = request.secondaryCategoryIds().stream()
+                    .filter(Objects::nonNull)
+                    .filter(id -> !id.equals(request.categoryId()))
+                    .collect(Collectors.toSet());
+            auction.setSecondaryCategoryIds(secondary);
+        }
+        return auction;
     }
 
     public AuctionResponse toResponse(
@@ -43,6 +56,7 @@ public class AuctionMapper {
             BigDecimal minNextBid,
             String sellerUsername,
             String categoryName,
+            List<String> secondaryCategoryNames,
             String winnerUsername,
             int bidCount
     ) {
@@ -63,6 +77,7 @@ public class AuctionMapper {
                 sellerUsername,
                 auction.getCategoryId(),
                 categoryName,
+                secondaryCategoryNames,
                 auction.getWinnerId(),
                 winnerUsername,
                 bidCount,

@@ -1,16 +1,22 @@
 package com.joyfe.flashbid.model;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "auctions")
@@ -56,6 +62,11 @@ public class Auction {
 
     @Column(name = "category_id", nullable = false)
     private Long categoryId;
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "auction_secondary_categories", joinColumns = @JoinColumn(name = "auction_id"))
+    @Column(name = "category_id")
+    private Set<Long> secondaryCategoryIds = new HashSet<>();
 
     @Column(name = "winner_id")
     private Long winnerId;
@@ -122,6 +133,10 @@ public class Auction {
     public Long getSellerId() { return sellerId; }
     public Long getCategoryId() { return categoryId; }
     public void setCategoryId(Long categoryId) { this.categoryId = categoryId; }
+    public Set<Long> getSecondaryCategoryIds() { return secondaryCategoryIds; }
+    public void setSecondaryCategoryIds(Set<Long> secondaryCategoryIds) {
+        this.secondaryCategoryIds = secondaryCategoryIds != null ? secondaryCategoryIds : new HashSet<>();
+    }
     public Long getWinnerId() { return winnerId; }
     public void setWinnerId(Long winnerId) { this.winnerId = winnerId; }
     public LocalDateTime getCreatedAt() { return createdAt; }
