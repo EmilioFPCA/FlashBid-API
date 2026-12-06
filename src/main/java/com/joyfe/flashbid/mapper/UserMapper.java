@@ -34,6 +34,8 @@ public class UserMapper {
                 user.getBio(),
                 user.getAvatarUrl(),
                 user.isActive(),
+                user.getBalance(),
+                user.getReservedBalance(),
                 user.getCreatedAt()
         );
     }

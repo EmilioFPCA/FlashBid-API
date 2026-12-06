@@ -2,6 +2,7 @@ package com.joyfe.flashbid.dto;
 
 import com.joyfe.flashbid.model.UserRole;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 public record UserResponse(
@@ -12,6 +13,8 @@ public record UserResponse(
         String bio,
         String avatarUrl,
         boolean active,
+        BigDecimal balance,
+        BigDecimal reservedBalance,
         LocalDateTime createdAt
 ) {
 }

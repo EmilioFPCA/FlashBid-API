@@ -9,6 +9,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
@@ -40,6 +41,12 @@ public class User {
 
     @Column(nullable = false)
     private boolean active;
+
+    @Column(precision = 10, scale = 2, columnDefinition = "DECIMAL(10,2) DEFAULT 0.00")
+    private BigDecimal balance = BigDecimal.ZERO;
+
+    @Column(name = "reserved_balance", precision = 10, scale = 2, columnDefinition = "DECIMAL(10,2) DEFAULT 0.00")
+    private BigDecimal reservedBalance = BigDecimal.ZERO;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
@@ -82,5 +89,9 @@ public class User {
     public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
+    public BigDecimal getBalance() { return balance != null ? balance : BigDecimal.ZERO; }
+    public void setBalance(BigDecimal balance) { this.balance = balance; }
+    public BigDecimal getReservedBalance() { return reservedBalance != null ? reservedBalance : BigDecimal.ZERO; }
+    public void setReservedBalance(BigDecimal reservedBalance) { this.reservedBalance = reservedBalance; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 }

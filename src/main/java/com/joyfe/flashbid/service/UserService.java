@@ -13,6 +13,7 @@ import com.joyfe.flashbid.repository.BidRepository;
 import com.joyfe.flashbid.repository.UserRepository;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Service
@@ -92,6 +93,29 @@ public class UserService {
         User existing = getExistingUser(id);
         existing.setActive(active);
         return userMapper.toResponse(userRepository.save(existing));
+    }
+
+    public UserResponse deposit(Long id, BigDecimal amount) {
+        validatePositiveAmount(amount);
+        User existing = getExistingUser(id);
+        existing.setBalance(existing.getBalance().add(amount));
+        return userMapper.toResponse(userRepository.save(existing));
+    }
+
+    public UserResponse withdraw(Long id, BigDecimal amount) {
+        validatePositiveAmount(amount);
+        User existing = getExistingUser(id);
+        if (existing.getBalance().compareTo(amount) < 0) {
+            throw new InvalidOperationException("Saldo insuficiente para retirar " + amount + " €");
+        }
+        existing.setBalance(existing.getBalance().subtract(amount));
+        return userMapper.toResponse(userRepository.save(existing));
+    }
+
+    private void validatePositiveAmount(BigDecimal amount) {
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new InvalidOperationException("El importe debe ser mayor que 0 €");
+        }
     }
 
     public void delete(Long id) {

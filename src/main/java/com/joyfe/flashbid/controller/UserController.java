@@ -3,6 +3,7 @@ package com.joyfe.flashbid.controller;
 import com.joyfe.flashbid.dto.UserRequest;
 import com.joyfe.flashbid.dto.UserResponse;
 import com.joyfe.flashbid.dto.UserStatusRequest;
+import com.joyfe.flashbid.dto.WalletAmountRequest;
 import com.joyfe.flashbid.service.UserService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -59,6 +60,16 @@ public class UserController {
     @PatchMapping("/{id}/status")
     public UserResponse updateStatus(@PathVariable Long id, @RequestBody UserStatusRequest request) {
         return userService.updateStatus(id, request.active());
+    }
+
+    @PostMapping("/{id}/deposit")
+    public UserResponse deposit(@PathVariable Long id, @RequestBody WalletAmountRequest request) {
+        return userService.deposit(id, request.amount());
+    }
+
+    @PostMapping("/{id}/withdraw")
+    public UserResponse withdraw(@PathVariable Long id, @RequestBody WalletAmountRequest request) {
+        return userService.withdraw(id, request.amount());
     }
 
     @DeleteMapping("/{id}")
