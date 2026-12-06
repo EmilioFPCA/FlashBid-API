@@ -56,13 +56,16 @@ public class AuctionService {
 
     // TODO: Añadir paginación con Pageable.
     public List<AuctionResponse> findAll(AuctionStatus status, Long categoryId, String search) {
+        String q = search != null ? search.trim().toLowerCase() : "";
         return auctionRepository.findAll().stream()
                 .filter(a -> status != null ? a.getStatus() == status : a.getStatus() != AuctionStatus.DRAFT)
                 .filter(a -> categoryId == null
                         || a.getCategoryId().equals(categoryId)
                         || a.getSecondaryCategoryIds().contains(categoryId))
-                .filter(a -> search == null || search.isBlank()
-                        || a.getTitle().toLowerCase().contains(search.toLowerCase()))
+                .filter(a -> q.isEmpty()
+                        || (a.getTitle() != null && a.getTitle().toLowerCase().contains(q))
+                        || (a.getSubtitle() != null && a.getSubtitle().toLowerCase().contains(q))
+                        || (a.getDescription() != null && a.getDescription().toLowerCase().contains(q)))
                 .sorted(Comparator.comparing(Auction::getEndsAt, Comparator.nullsLast(Comparator.naturalOrder())))
                 .map(this::toEnrichedResponse)
                 .toList();
