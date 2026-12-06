@@ -17,7 +17,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
@@ -104,13 +103,14 @@ public class BidService {
             );
         }
 
-        // Regla anti-sniping: si quedan <= 30 segundos, extender +10 segundos
+        // Regla anti-sniping: si quedan < 30 s, sumar hasta +10 s sin superar nunca los 30 s restantes
         LocalDateTime updatedEndsAt = auction.getEndsAt();
         boolean extendedAntiSniping = false;
         if (updatedEndsAt != null) {
-            long secondsLeft = Duration.between(now, updatedEndsAt).getSeconds();
-            if (secondsLeft <= ANTI_SNIPING_THRESHOLD_SECONDS) {
-                updatedEndsAt = updatedEndsAt.plusSeconds(ANTI_SNIPING_EXTENSION_SECONDS);
+            LocalDateTime maxAllowedEndsAt = now.plusSeconds(ANTI_SNIPING_THRESHOLD_SECONDS);
+            if (updatedEndsAt.isBefore(maxAllowedEndsAt)) {
+                LocalDateTime candidateEndsAt = updatedEndsAt.plusSeconds(ANTI_SNIPING_EXTENSION_SECONDS);
+                updatedEndsAt = candidateEndsAt.isAfter(maxAllowedEndsAt) ? maxAllowedEndsAt : candidateEndsAt;
                 extendedAntiSniping = true;
             }
         }
