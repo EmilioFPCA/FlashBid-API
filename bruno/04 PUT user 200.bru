@@ -1,0 +1,21 @@
+meta {
+  name: 04 PUT user 200
+  type: http
+  seq: 6
+}
+
+put {
+  url: http://localhost:8080/api/v1/users/2
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "username": "andres_dev",
+    "email": "andres@flashbid.es",
+    "password": null,
+    "bio": "Coleccionista actualizado desde Bruno",
+    "avatarUrl": null
+  }
+}

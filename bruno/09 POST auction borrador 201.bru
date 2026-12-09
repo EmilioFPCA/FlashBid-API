@@ -1,0 +1,26 @@
+meta {
+  name: 09 POST auction borrador 201
+  type: http
+  seq: 13
+}
+
+post {
+  url: http://localhost:8080/api/v1/auctions
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "title": "Game Boy Color Transparente",
+    "subtitle": "Funciona perfecta · Tapa de pilas original",
+    "description": "Consola revisada para subasta flash de prueba.",
+    "imageUrl": null,
+    "startingPrice": 45.00,
+    "durationSeconds": 300,
+    "startsAt": null,
+    "sellerId": 2,
+    "categoryId": 9,
+    "secondaryCategoryIds": [5, 4]
+  }
+}

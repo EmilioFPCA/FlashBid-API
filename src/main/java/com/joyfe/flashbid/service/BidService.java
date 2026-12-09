@@ -103,6 +103,22 @@ public class BidService {
             );
         }
 
+        // Gestión de saldo (retener al nuevo postor y liberar al líder anterior superado)
+        Long previousWinnerId = currentBidCount > 0 ? auction.getWinnerId() : null;
+        BigDecimal previousAmount = auction.getCurrentPrice();
+
+        if (previousWinnerId != null && previousWinnerId.equals(bidder.getId())) {
+            // El mismo líder sube su puja: solo retenemos la diferencia
+            BigDecimal delta = request.amount().subtract(previousAmount);
+            userService.reserveForBid(bidder, delta);
+        } else {
+            // Nuevo líder: retenemos el importe completo y devolvemos al líder anterior
+            userService.reserveForBid(bidder, request.amount());
+            if (previousWinnerId != null) {
+                userService.refundOutbidLeader(previousWinnerId, previousAmount);
+            }
+        }
+
         // Regla anti-sniping: si quedan < 30 s, sumar hasta +10 s sin superar nunca los 30 s restantes
         LocalDateTime updatedEndsAt = auction.getEndsAt();
         boolean extendedAntiSniping = false;

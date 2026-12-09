@@ -14,7 +14,9 @@ import com.joyfe.flashbid.model.User;
 import com.joyfe.flashbid.repository.AuctionRepository;
 import com.joyfe.flashbid.repository.BidRepository;
 import com.joyfe.flashbid.repository.WatchlistRepository;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -56,6 +58,7 @@ public class AuctionService {
 
     // TODO: Añadir paginación con Pageable.
     public List<AuctionResponse> findAll(AuctionStatus status, Long categoryId, String search) {
+        closeExpiredAuctions();
         String q = search != null ? search.trim().toLowerCase() : "";
         return auctionRepository.findAll().stream()
                 .filter(a -> status != null ? a.getStatus() == status : a.getStatus() != AuctionStatus.DRAFT)
@@ -76,6 +79,7 @@ public class AuctionService {
     }
 
     public List<AuctionResponse> findBySeller(Long sellerId, AuctionStatus status) {
+        closeExpiredAuctions();
         userService.getExistingUser(sellerId);
         return auctionRepository.findBySellerId(sellerId).stream()
                 .filter(a -> status == null || a.getStatus() == status)
@@ -164,6 +168,73 @@ public class AuctionService {
 
         watchlistRepository.deleteByAuctionId(id);
         auctionRepository.deleteById(id);
+    }
+
+    @Transactional
+    public AuctionResponse cancel(Long id) {
+        Auction existing = getExistingAuction(id);
+        // TODO: Verificar que el usuario autenticado (JWT) tiene rol ADMIN.
+        if (existing.getStatus() == AuctionStatus.ENDED || existing.getStatus() == AuctionStatus.CANCELLED) {
+            throw new ResourceConflictException("No se puede cancelar una subasta que ya está finalizada o cancelada");
+        }
+
+        int bidCount = bidRepository.findByAuctionId(existing.getId()).size();
+        if (existing.getStatus() == AuctionStatus.ACTIVE && bidCount > 0 && existing.getWinnerId() != null) {
+            userService.refundOutbidLeader(existing.getWinnerId(), existing.getCurrentPrice());
+        }
+
+        existing.setWinnerId(null);
+        existing.setStatus(AuctionStatus.CANCELLED);
+        existing.setEndsAt(LocalDateTime.now());
+        watchlistRepository.deleteByAuctionId(id);
+
+        AuctionResponse saved = toEnrichedResponse(auctionRepository.save(existing));
+        eventPublisher.publish(new AuctionUpdateEvent(
+                "AUCTION_CANCELLED",
+                saved.id(),
+                saved.currentPrice(),
+                saved.minNextBid(),
+                saved.bidCount(),
+                null,
+                saved.endsAt(),
+                saved.status(),
+                false,
+                null
+        ));
+        return saved;
+    }
+
+    @Scheduled(fixedDelay = 5000)
+    public void closeExpiredAuctions() {
+        LocalDateTime now = LocalDateTime.now();
+        List<Auction> active = auctionRepository.findByStatus(AuctionStatus.ACTIVE);
+        for (Auction auction : active) {
+            if (auction.getEndsAt() != null && !auction.getEndsAt().isAfter(now)) {
+                auction.setStatus(AuctionStatus.ENDED);
+                Auction savedEntity = auctionRepository.save(auction);
+                int bidCount = bidRepository.findByAuctionId(savedEntity.getId()).size();
+                if (bidCount > 0 && savedEntity.getWinnerId() != null) {
+                    userService.settleAuctionWin(
+                            savedEntity.getWinnerId(),
+                            savedEntity.getSellerId(),
+                            savedEntity.getCurrentPrice()
+                    );
+                }
+                AuctionResponse saved = toEnrichedResponse(savedEntity);
+                eventPublisher.publish(new AuctionUpdateEvent(
+                        "AUCTION_ENDED",
+                        saved.id(),
+                        saved.currentPrice(),
+                        saved.minNextBid(),
+                        saved.bidCount(),
+                        saved.winnerUsername(),
+                        saved.endsAt(),
+                        saved.status(),
+                        false,
+                        null
+                ));
+            }
+        }
     }
 
     public Auction getExistingAuction(Long id) {

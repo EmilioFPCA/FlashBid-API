@@ -1,0 +1,26 @@
+meta {
+  name: 09b POST auction duracion invalida 400
+  type: http
+  seq: 14
+}
+
+post {
+  url: http://localhost:8080/api/v1/auctions
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "title": "Subasta demasiado larga",
+    "subtitle": "Error 400 esperado",
+    "description": "Supera los 900 segundos maximos.",
+    "imageUrl": null,
+    "startingPrice": 20.00,
+    "durationSeconds": 3600,
+    "startsAt": null,
+    "sellerId": 2,
+    "categoryId": 1,
+    "secondaryCategoryIds": []
+  }
+}

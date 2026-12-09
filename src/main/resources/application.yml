@@ -11,9 +11,17 @@ spring:
     database-platform: org.hibernate.community.dialect.SQLiteDialect
     hibernate:
       ddl-auto: update
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 5MB
   web:
     error:
       include-stacktrace: never
+
+flashbid:
+  uploads:
+    dir: uploads
 
 logging:
   level:

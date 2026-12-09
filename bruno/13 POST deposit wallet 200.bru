@@ -1,0 +1,17 @@
+meta {
+  name: 13 POST deposit wallet 200
+  type: http
+  seq: 20
+}
+
+post {
+  url: http://localhost:8080/api/v1/users/2/deposit
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "amount": 100.00
+  }
+}

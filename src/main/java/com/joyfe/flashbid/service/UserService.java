@@ -2,6 +2,7 @@ package com.joyfe.flashbid.service;
 
 import com.joyfe.flashbid.dto.UserRequest;
 import com.joyfe.flashbid.dto.UserResponse;
+import com.joyfe.flashbid.dto.WalletUpdateEvent;
 import com.joyfe.flashbid.exception.DuplicateResourceException;
 import com.joyfe.flashbid.exception.InvalidOperationException;
 import com.joyfe.flashbid.exception.ResourceConflictException;
@@ -23,17 +24,20 @@ public class UserService {
     private final AuctionRepository auctionRepository;
     private final BidRepository bidRepository;
     private final UserMapper userMapper;
+    private final AuctionEventPublisher eventPublisher;
 
     public UserService(
             UserRepository userRepository,
             AuctionRepository auctionRepository,
             BidRepository bidRepository,
-            UserMapper userMapper
+            UserMapper userMapper,
+            AuctionEventPublisher eventPublisher
     ) {
         this.userRepository = userRepository;
         this.auctionRepository = auctionRepository;
         this.bidRepository = bidRepository;
         this.userMapper = userMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     // TODO: Añadir paginación con Pageable.
@@ -99,7 +103,9 @@ public class UserService {
         validatePositiveAmount(amount);
         User existing = getExistingUser(id);
         existing.setBalance(existing.getBalance().add(amount));
-        return userMapper.toResponse(userRepository.save(existing));
+        User saved = userRepository.save(existing);
+        emitWallet(saved, "DEPOSIT");
+        return userMapper.toResponse(saved);
     }
 
     public UserResponse withdraw(Long id, BigDecimal amount) {
@@ -109,7 +115,68 @@ public class UserService {
             throw new InvalidOperationException("Saldo insuficiente para retirar " + amount + " €");
         }
         existing.setBalance(existing.getBalance().subtract(amount));
-        return userMapper.toResponse(userRepository.save(existing));
+        User saved = userRepository.save(existing);
+        emitWallet(saved, "WITHDRAW");
+        return userMapper.toResponse(saved);
+    }
+
+    /**
+     * Retiene saldo disponible del pujador (balance -> reservedBalance).
+     */
+    public void reserveForBid(User bidder, BigDecimal amountToReserve) {
+        if (amountToReserve.compareTo(BigDecimal.ZERO) <= 0) {
+            return;
+        }
+        if (bidder.getBalance().compareTo(amountToReserve) < 0) {
+            throw new InvalidOperationException(
+                    "Saldo insuficiente. Necesitas " + amountToReserve + " € disponibles (saldo actual: " + bidder.getBalance() + " €)"
+            );
+        }
+        bidder.setBalance(bidder.getBalance().subtract(amountToReserve));
+        bidder.setReservedBalance(bidder.getReservedBalance().add(amountToReserve));
+        User saved = userRepository.save(bidder);
+        emitWallet(saved, "BID_RESERVED");
+    }
+
+    /**
+     * Devuelve el saldo retenido al postor que ha sido superado (reservedBalance -> balance).
+     */
+    public void refundOutbidLeader(Long previousLeaderId, BigDecimal amountToRefund) {
+        if (previousLeaderId == null || amountToRefund == null || amountToRefund.compareTo(BigDecimal.ZERO) <= 0) {
+            return;
+        }
+        User previousLeader = getExistingUser(previousLeaderId);
+        BigDecimal nextReserved = previousLeader.getReservedBalance().subtract(amountToRefund).max(BigDecimal.ZERO);
+        previousLeader.setReservedBalance(nextReserved);
+        previousLeader.setBalance(previousLeader.getBalance().add(amountToRefund));
+        User saved = userRepository.save(previousLeader);
+        emitWallet(saved, "OUTBID_REFUND");
+    }
+
+    /**
+     * Liquida una subasta finalizada con ganador: descuenta del saldo retenido del ganador y acredita al vendedor.
+     */
+    public void settleAuctionWin(Long winnerId, Long sellerId, BigDecimal finalPrice) {
+        if (winnerId == null || sellerId == null || finalPrice == null || finalPrice.compareTo(BigDecimal.ZERO) <= 0) {
+            return;
+        }
+        User winner = getExistingUser(winnerId);
+        BigDecimal nextReserved = winner.getReservedBalance().subtract(finalPrice).max(BigDecimal.ZERO);
+        winner.setReservedBalance(nextReserved);
+        emitWallet(userRepository.save(winner), "AUCTION_WON");
+
+        User seller = getExistingUser(sellerId);
+        seller.setBalance(seller.getBalance().add(finalPrice));
+        emitWallet(userRepository.save(seller), "AUCTION_SOLD");
+    }
+
+    private void emitWallet(User user, String reason) {
+        eventPublisher.publishWalletUpdate(new WalletUpdateEvent(
+                user.getId(),
+                user.getBalance(),
+                user.getReservedBalance(),
+                reason
+        ));
     }
 
     private void validatePositiveAmount(BigDecimal amount) {

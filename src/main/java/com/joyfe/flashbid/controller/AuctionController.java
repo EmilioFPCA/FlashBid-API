@@ -66,6 +66,11 @@ public class AuctionController {
         return auctionService.publish(id);
     }
 
+    @PatchMapping("/auctions/{id}/cancel")
+    public AuctionResponse cancel(@PathVariable Long id) {
+        return auctionService.cancel(id);
+    }
+
     @DeleteMapping("/auctions/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {

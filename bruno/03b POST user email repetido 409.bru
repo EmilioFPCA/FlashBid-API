@@ -1,0 +1,21 @@
+meta {
+  name: 03b POST user email repetido 409
+  type: http
+  seq: 5
+}
+
+post {
+  url: http://localhost:8080/api/v1/users
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "username": "otro_user",
+    "email": "andres@flashbid.es",
+    "password": "password123",
+    "bio": null,
+    "avatarUrl": null
+  }
+}

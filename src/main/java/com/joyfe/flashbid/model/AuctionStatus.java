@@ -4,5 +4,6 @@ public enum AuctionStatus {
     DRAFT,
     SCHEDULED,
     ACTIVE,
-    ENDED
+    ENDED,
+    CANCELLED
 }

@@ -49,9 +49,15 @@ public class WatchlistService {
         userService.getExistingUser(userId);
         Auction auction = auctionService.getExistingAuction(auctionId);
 
+        if (auction.getStatus() == AuctionStatus.ENDED) {
+            throw new ResourceConflictException(
+                    "Esta subasta ya ha finalizado y no se puede añadir a tu Watchlist."
+            );
+        }
+
         if (auction.getStatus() != AuctionStatus.SCHEDULED && auction.getStatus() != AuctionStatus.ACTIVE) {
             throw new ResourceConflictException(
-                    "Solo se pueden guardar en Watchlist subastas en estado SCHEDULED o ACTIVE"
+                    "Esta subasta todavía no está disponible para añadirla a tu Watchlist."
             );
         }
 
