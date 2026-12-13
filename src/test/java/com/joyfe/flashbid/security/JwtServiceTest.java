@@ -18,7 +18,6 @@ class JwtServiceTest {
         JwtService jwtService = new JwtService(TEST_SECRET, 3600_000L);
         User user = new User("andres_dev", "andres@flashbid.es", "hash",
                 UserRole.USER, null, null, true, LocalDateTime.now());
-        user.setId(2L);
 
         String token = jwtService.generateToken(user);
 
