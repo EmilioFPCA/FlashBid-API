@@ -23,6 +23,10 @@ flashbid:
   uploads:
     dir: uploads
 
+jwt:
+  secret: "Zmxhc2hiaWQtc3VwZXItc2VjcmV0LWtleS1wYXJhLWRlc2Fycm9sbG8tMjAyNg=="
+  expiration-ms: 86400000
+
 logging:
   level:
     root: info

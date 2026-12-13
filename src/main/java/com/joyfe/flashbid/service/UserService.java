@@ -12,6 +12,7 @@ import com.joyfe.flashbid.model.User;
 import com.joyfe.flashbid.repository.AuctionRepository;
 import com.joyfe.flashbid.repository.BidRepository;
 import com.joyfe.flashbid.repository.UserRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -25,19 +26,22 @@ public class UserService {
     private final BidRepository bidRepository;
     private final UserMapper userMapper;
     private final AuctionEventPublisher eventPublisher;
+    private final PasswordEncoder passwordEncoder;
 
     public UserService(
             UserRepository userRepository,
             AuctionRepository auctionRepository,
             BidRepository bidRepository,
             UserMapper userMapper,
-            AuctionEventPublisher eventPublisher
+            AuctionEventPublisher eventPublisher,
+            PasswordEncoder passwordEncoder
     ) {
         this.userRepository = userRepository;
         this.auctionRepository = auctionRepository;
         this.bidRepository = bidRepository;
         this.userMapper = userMapper;
         this.eventPublisher = eventPublisher;
+        this.passwordEncoder = passwordEncoder;
     }
 
     // TODO: Añadir paginación con Pageable.
@@ -61,7 +65,11 @@ public class UserService {
             throw new DuplicateResourceException("Ya existe un usuario con el username: " + request.username());
         }
 
-        User saved = userRepository.save(userMapper.toNewModel(request));
+        User newUser = userMapper.toNewModel(request);
+        if (request.password() != null && !request.password().isBlank()) {
+            newUser.setPasswordHash(passwordEncoder.encode(request.password()));
+        }
+        User saved = userRepository.save(newUser);
         return userMapper.toResponse(saved);
     }
 
@@ -84,7 +92,7 @@ public class UserService {
         existing.setUsername(request.username());
         existing.setEmail(request.email());
         if (request.password() != null && !request.password().isBlank()) {
-            existing.setPasswordHash(request.password()); // TODO: Hashear password con BCrypt.
+            existing.setPasswordHash(passwordEncoder.encode(request.password()));
         }
         existing.setBio(request.bio());
         existing.setAvatarUrl(request.avatarUrl());

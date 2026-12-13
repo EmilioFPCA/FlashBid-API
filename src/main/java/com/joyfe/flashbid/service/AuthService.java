@@ -8,9 +8,9 @@ import com.joyfe.flashbid.exception.InvalidOperationException;
 import com.joyfe.flashbid.mapper.UserMapper;
 import com.joyfe.flashbid.model.User;
 import com.joyfe.flashbid.repository.UserRepository;
+import com.joyfe.flashbid.security.JwtService;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-
-import java.util.UUID;
 
 @Service
 public class AuthService {
@@ -18,15 +18,21 @@ public class AuthService {
     private final UserRepository userRepository;
     private final UserService userService;
     private final UserMapper userMapper;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
 
     public AuthService(
             UserRepository userRepository,
             UserService userService,
-            UserMapper userMapper
+            UserMapper userMapper,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService
     ) {
         this.userRepository = userRepository;
         this.userService = userService;
         this.userMapper = userMapper;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
     }
 
     public AuthResponse login(LoginRequest request) {
@@ -42,12 +48,11 @@ public class AuthService {
             throw new InvalidOperationException("Esta cuenta está desactivada");
         }
 
-        // TODO: Sustituir por PasswordEncoder (BCrypt) y JwtService al activar Spring Security.
-        if (!request.password().equals(user.getPasswordHash())) {
+        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new InvalidOperationException("Email o contraseña incorrectos");
         }
 
-        String token = "session-" + user.getId() + "-" + UUID.randomUUID();
+        String token = jwtService.generateToken(user);
         return new AuthResponse(token, userMapper.toResponse(user));
     }
 
@@ -57,7 +62,8 @@ public class AuthService {
         }
 
         UserResponse created = userService.create(request);
-        String token = "session-" + created.id() + "-" + UUID.randomUUID();
+        User user = userService.getExistingUser(created.id());
+        String token = jwtService.generateToken(user);
         return new AuthResponse(token, created);
     }
 }

@@ -12,7 +12,13 @@ post {
 
 body:json {
   {
-    "email": "andres@flashbid.es",
-    "password": "1234"
+    "email": "admin@flashbid.es",
+    "password": "admin123"
+  }
+}
+
+script:post-response {
+  if (res.body && res.body.token) {
+    bru.setVar("jwt", res.body.token);
   }
 }

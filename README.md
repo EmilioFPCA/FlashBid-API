@@ -8,7 +8,7 @@ Relaciona los recursos principales **Usuarios (`User`)** y **Categorías (`Categ
 ## Cómo arrancarla
 `./mvnw spring-boot:run` (en PowerShell: `.\mvnw.cmd spring-boot:run`)  
 La API queda disponible en `http://localhost:8080` y el endpoint WebSocket STOMP en `ws://localhost:8080/ws`.  
-Los datos de ejemplo (6 usuarios, 14 categorías y 10 subastas) se cargan automáticamente al arrancar mediante `DataLoader` sobre SQLite (`flashbid.db`).
+Los datos de ejemplo (6 usuarios con contraseñas cifradas en BCrypt, 30 categorías y 10+ subastas) se cargan automáticamente al arrancar mediante `DataLoader` sobre SQLite (`flashbid.db`).
 
 ## Endpoints
 
@@ -35,7 +35,9 @@ Los datos de ejemplo (6 usuarios, 14 categorías y 10 subastas) se cargan autom�
 | `POST` | `/api/v1/auctions` | Crea una subasta en estado `DRAFT` (1 categoría principal + secundarias) | `201` + `Location`, `400`, `404` |
 | `PUT` | `/api/v1/auctions/{id}` | Edita una subasta en estado `DRAFT` | `200`, `400`, `404`, `409` |
 | `PATCH` | `/api/v1/auctions/{id}/publish` | Publica un borrador (`DRAFT` → `ACTIVE`) | `200`, `404`, `409` |
+| `PATCH` | `/api/v1/auctions/{id}/cancel` | Cancela una subasta activa/programada y devuelve el saldo retenido (`ADMIN`) | `200`, `403`, `404`, `409` |
 | `DELETE` | `/api/v1/auctions/{id}` | Elimina una subasta en estado `DRAFT` | `204`, `404`, `409` |
+| `POST` | `/api/v1/uploads` | Sube una imagen (`multipart/form-data`, máx. 5 MB) y devuelve su URL en `/uploads/**` | `201` + `Location`, `400`, `401` |
 | `GET` | `/api/v1/auctions/{auctionId}/bids` | Historial de pujas de una subasta | `200`, `404` |
 | `GET` | `/api/v1/users/{userId}/bids` | Historial de pujas de un usuario | `200`, `404` |
 | `GET` | `/api/v1/bids/{id}` | Obtiene una puja por ID | `200`, `404` |
@@ -65,7 +67,7 @@ Los datos de ejemplo (6 usuarios, 14 categorías y 10 subastas) se cargan autom�
 - **`PATCH` de estado:** `PATCH /api/v1/auctions/{id}/publish` y `PATCH /api/v1/users/{id}/status`.
 - **`PUT` de recursos secundarios:** `PUT /api/v1/auctions/{id}` y `PUT /api/v1/categories/{id}`.
 - **Filtros opcionales combinados:** `GET /api/v1/auctions?status=&categoryId=&search=` (combinables entre sí; `categoryId` busca tanto en la categoría principal como en secundarias).
-- **Extras técnicos:** persistencia real con **Spring Data JPA + SQLite**, **WebSockets STOMP** en tiempo real, cierre automático `@Scheduled`, sistema de cartera con saldo retenido (`escrow`) y CORS configurado para Vite.
+- **Extras técnicos:** seguridad **Spring Security + JWT (HS256) + BCrypt** stateless, persistencia real con **Spring Data JPA + SQLite**, **WebSockets STOMP** en tiempo real, subida de imágenes `multipart/form-data`, cierre automático `@Scheduled`, sistema de cartera con saldo retenido (`escrow`) y CORS configurado para Vite.
 
 ## Decisiones
 - **Arquitectura en capas estricta:** todos los controllers (`AuthController`, `UserController`, `CategoryController`, `AuctionController`, `BidController`, `WatchlistController`) delegan únicamente en sus servicios y nunca acceden directamente a repositorios ni devuelven entidades JPA.

@@ -13,6 +13,7 @@ import com.joyfe.flashbid.repository.CategoryRepository;
 import com.joyfe.flashbid.repository.UserRepository;
 import com.joyfe.flashbid.repository.WatchlistRepository;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -28,19 +29,22 @@ public class DataLoader implements CommandLineRunner {
     private final AuctionRepository auctionRepository;
     private final BidRepository bidRepository;
     private final WatchlistRepository watchlistRepository;
+    private final PasswordEncoder passwordEncoder;
 
     public DataLoader(
             UserRepository userRepository,
             CategoryRepository categoryRepository,
             AuctionRepository auctionRepository,
             BidRepository bidRepository,
-            WatchlistRepository watchlistRepository
+            WatchlistRepository watchlistRepository,
+            PasswordEncoder passwordEncoder
     ) {
         this.userRepository = userRepository;
         this.categoryRepository = categoryRepository;
         this.auctionRepository = auctionRepository;
         this.bidRepository = bidRepository;
         this.watchlistRepository = watchlistRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -50,6 +54,7 @@ public class DataLoader implements CommandLineRunner {
         if (userRepository.count() == 0) {
             seedInitialData();
         } else {
+            ensurePasswordsEncoded();
             ensureMinimumSampleAuctions();
         }
     }
@@ -306,8 +311,25 @@ public class DataLoader implements CommandLineRunner {
     }
 
     private User saveUserWithBalance(User user, String balance) {
+        if (user.getPasswordHash() != null && !isBcryptHash(user.getPasswordHash())) {
+            user.setPasswordHash(passwordEncoder.encode(user.getPasswordHash()));
+        }
         user.setBalance(new BigDecimal(balance));
         return userRepository.save(user);
+    }
+
+    private void ensurePasswordsEncoded() {
+        for (User user : userRepository.findAll()) {
+            String raw = user.getPasswordHash();
+            if (raw != null && !raw.isBlank() && !isBcryptHash(raw)) {
+                user.setPasswordHash(passwordEncoder.encode(raw));
+                userRepository.save(user);
+            }
+        }
+    }
+
+    private boolean isBcryptHash(String value) {
+        return value.startsWith("$2a$") || value.startsWith("$2b$") || value.startsWith("$2y$");
     }
 
     private Auction saveAuctionWithSecondaries(Auction auction, Set<Long> secondaryIds) {
