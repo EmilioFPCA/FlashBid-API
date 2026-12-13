@@ -7,5 +7,9 @@ meta {
 patch {
   url: http://localhost:8080/api/v1/auctions/8/publish
   body: none
-  auth: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwt}}
 }

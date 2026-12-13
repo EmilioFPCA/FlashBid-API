@@ -7,11 +7,15 @@ meta {
 post {
   url: http://localhost:8080/api/v1/users/2/deposit
   body: json
-  auth: none
+  auth: bearer
 }
 
 body:json {
   {
     "amount": 100.00
   }
+}
+
+auth:bearer {
+  token: {{jwt}}
 }

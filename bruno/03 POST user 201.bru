@@ -7,7 +7,7 @@ meta {
 post {
   url: http://localhost:8080/api/v1/users
   body: json
-  auth: none
+  auth: bearer
 }
 
 body:json {
@@ -18,4 +18,8 @@ body:json {
     "bio": "Usuario de prueba desde Bruno",
     "avatarUrl": null
   }
+}
+
+auth:bearer {
+  token: {{jwt}}
 }
