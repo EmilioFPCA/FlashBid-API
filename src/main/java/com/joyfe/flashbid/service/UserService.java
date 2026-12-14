@@ -12,6 +12,9 @@ import com.joyfe.flashbid.model.User;
 import com.joyfe.flashbid.repository.AuctionRepository;
 import com.joyfe.flashbid.repository.BidRepository;
 import com.joyfe.flashbid.repository.UserRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -44,11 +47,17 @@ public class UserService {
         this.passwordEncoder = passwordEncoder;
     }
 
-    // TODO: Añadir paginación con Pageable.
     public List<UserResponse> findAll() {
         return userRepository.findAll().stream()
                 .map(userMapper::toResponse)
                 .toList();
+    }
+
+    public Page<UserResponse> findAllPaged(Pageable pageable) {
+        List<UserResponse> all = findAll();
+        int start = (int) Math.min(pageable.getOffset(), all.size());
+        int end = Math.min(start + pageable.getPageSize(), all.size());
+        return new PageImpl<>(all.subList(start, end), pageable, all.size());
     }
 
     public UserResponse findById(Long id) {

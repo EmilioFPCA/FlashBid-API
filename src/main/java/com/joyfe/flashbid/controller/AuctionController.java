@@ -4,6 +4,8 @@ import com.joyfe.flashbid.dto.AuctionRequest;
 import com.joyfe.flashbid.dto.AuctionResponse;
 import com.joyfe.flashbid.model.AuctionStatus;
 import com.joyfe.flashbid.service.AuctionService;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -33,12 +35,20 @@ public class AuctionController {
     }
 
     @GetMapping("/auctions")
-    public List<AuctionResponse> findAll(
+    public ResponseEntity<?> findAll(
             @RequestParam(required = false) AuctionStatus status,
             @RequestParam(required = false) Long categoryId,
-            @RequestParam(required = false) String search
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size
     ) {
-        return auctionService.findAll(status, categoryId, search);
+        if (page != null || size != null) {
+            int p = page != null ? Math.max(0, page) : 0;
+            int s = size != null ? Math.min(100, Math.max(1, size)) : 9;
+            Pageable pageable = PageRequest.of(p, s);
+            return ResponseEntity.ok(auctionService.findAllPaged(status, categoryId, search, pageable));
+        }
+        return ResponseEntity.ok(auctionService.findAll(status, categoryId, search));
     }
 
     @GetMapping("/auctions/{id}")

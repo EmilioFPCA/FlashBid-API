@@ -14,6 +14,9 @@ import com.joyfe.flashbid.model.User;
 import com.joyfe.flashbid.repository.AuctionRepository;
 import com.joyfe.flashbid.repository.BidRepository;
 import com.joyfe.flashbid.repository.WatchlistRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,7 +59,6 @@ public class AuctionService {
         this.eventPublisher = eventPublisher;
     }
 
-    // TODO: Añadir paginación con Pageable.
     public List<AuctionResponse> findAll(AuctionStatus status, Long categoryId, String search) {
         closeExpiredAuctions();
         String q = search != null ? search.trim().toLowerCase() : "";
@@ -72,6 +74,13 @@ public class AuctionService {
                 .sorted(Comparator.comparing(Auction::getEndsAt, Comparator.nullsLast(Comparator.naturalOrder())))
                 .map(this::toEnrichedResponse)
                 .toList();
+    }
+
+    public Page<AuctionResponse> findAllPaged(AuctionStatus status, Long categoryId, String search, Pageable pageable) {
+        List<AuctionResponse> all = findAll(status, categoryId, search);
+        int start = (int) Math.min(pageable.getOffset(), all.size());
+        int end = Math.min(start + pageable.getPageSize(), all.size());
+        return new PageImpl<>(all.subList(start, end), pageable, all.size());
     }
 
     public AuctionResponse findById(Long id) {
